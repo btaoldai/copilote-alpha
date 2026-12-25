@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tableau de pilotage</title>
+<meta name="claude:search" content="Tableau de pilotage d'un chantier : vue d'ensemble, plan figé, lots avec leur état et décisions à trancher. On y lit le compte rendu du copilote et ce qu'il reste à faire soi-même, puis on répond à chaque décision par une option et un commentaire. Page sobre à onglets, cartes à liseré d'état ; un tableau de bord de projet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,600&display=swap" rel="stylesheet">
+<style>
+/* Layout : une colonne lisible au téléphone, trois onglets, des cartes à liseré d'état. */
+:root{
+  --fond:#f3f5f7; --carte:#ffffff; --texte:#12202e; --doux:#566575; --trait:#d5dce3;
+  --accent:#0b7f95; --accent-fond:#e2f3f6; --rouille:#a8481f;
+  --fait:#2f7d4f; --cours:#0b7f95; --afaire:#7a8794; --bloque:#b3372c; --pause:#a8771a;
+  --titre:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+  --corps:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --fond:#0c1722; --carte:#132230; --texte:#e4ecf2; --doux:#93a4b3; --trait:#26384a;
+    --accent:#4cc3d9; --accent-fond:#143642; --rouille:#e08a5c;
+    --fait:#5fbf85; --cours:#4cc3d9; --afaire:#8292a1; --bloque:#ef7b6f; --pause:#e0b04f;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --fond:#0c1722; --carte:#132230; --texte:#e4ecf2; --doux:#93a4b3; --trait:#26384a;
+  --accent:#4cc3d9; --accent-fond:#143642; --rouille:#e08a5c;
+  --fait:#5fbf85; --cours:#4cc3d9; --afaire:#8292a1; --bloque:#ef7b6f; --pause:#e0b04f;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--fond);color:var(--texte);font-family:var(--corps);font-size:16px;line-height:1.5}
+.page{max-width:760px;margin:0 auto;padding:20px 16px 56px;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--titre);font-size:1.55rem;line-height:1.2;margin:0;text-wrap:balance}
+h2{font-family:var(--titre);font-size:1.1rem;margin:0;text-wrap:balance}
+p{margin:0}
+.maj{color:var(--doux);font-size:.85rem}
+.onglets{display:flex;gap:6px;border-bottom:1px solid var(--trait);overflow-x:auto}
+.onglets button{font:inherit;font-weight:500;color:var(--doux);background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer;white-space:nowrap}
+.onglets button[aria-selected="true"]{color:var(--texte);border-bottom-color:var(--accent)}
+.compte{font-family:var(--mono);font-size:.75rem;background:var(--rouille);color:var(--carte);border-radius:999px;padding:1px 7px;margin-left:6px}
+button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.puces{display:flex;flex-wrap:wrap;gap:8px}
+.puces button{font:inherit;font-size:.9rem;border:1px solid var(--trait);background:var(--carte);color:var(--texte);border-radius:999px;padding:5px 12px;cursor:pointer}
+.puces button[aria-pressed="true"]{background:var(--accent-fond);border-color:var(--accent);color:var(--texte);font-weight:500}
+.vue{display:flex;flex-direction:column;gap:14px}
+.carte{background:var(--carte);border:1px solid var(--trait);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.etiquette{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--doux);font-weight:600}
+.barre{height:10px;background:var(--trait);border-radius:999px;overflow:hidden}
+.barre span{display:block;height:100%;background:var(--fait)}
+.chiffres{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.9rem;font-variant-numeric:tabular-nums}
+.lot{border-left:5px solid var(--etat);}
+.lot[data-etat="a-faire"]{border-left-style:dashed}
+.lot .tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.code{font-family:var(--mono);font-size:.8rem;background:var(--accent-fond);border-radius:5px;padding:1px 7px}
+.nom{font-weight:600}
+.etat{font-size:.8rem;font-weight:600;color:var(--etat);margin-left:auto;white-space:nowrap}
+.pourquoi{color:var(--doux);font-size:.93rem}
+.legende{color:var(--doux);font-size:.85rem;display:flex;flex-wrap:wrap;gap:6px 14px}
+.legende i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;background:var(--etat)}
+.decision .options{display:flex;flex-direction:column;gap:8px;border:0;padding:0;margin:0}
+.option{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;border:1px solid var(--trait);border-radius:8px;padding:10px 12px;cursor:pointer}
+.option:has(input:checked){border-color:var(--accent);background:var(--accent-fond)}
+.option input{margin-top:4px;accent-color:var(--accent)}
+.option .lib{font-weight:500}
+.option .pc{grid-column:2;font-size:.9rem;color:var(--doux)}
+.reco{font-size:.75rem;font-weight:600;color:var(--rouille);margin-left:6px;white-space:nowrap}
+.chemin{font-family:var(--mono);font-size:.78rem;color:var(--doux);overflow-wrap:anywhere}
+textarea{font:inherit;width:100%;min-height:64px;border:1px solid var(--trait);border-radius:8px;padding:8px 10px;background:var(--fond);color:var(--texte);resize:vertical}
+.action{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 16px;background:var(--accent);color:var(--carte);cursor:pointer;align-self:flex-start}
+.action[disabled]{opacity:.5;cursor:default}
+.discret{font:inherit;font-size:.85rem;border:1px solid var(--trait);border-radius:8px;padding:5px 12px;background:none;color:var(--texte);cursor:pointer;align-self:flex-start}
+details.histo{background:var(--carte);border:1px solid var(--trait);border-radius:10px;padding:10px 16px}
+details.histo>summary{cursor:pointer;font-weight:600}
+.repondue{border-top:1px solid var(--trait);padding:10px 0;display:flex;flex-direction:column;gap:4px}
+.repondue:first-of-type{margin-top:10px}
+.repondue .rep{font-weight:600;color:var(--fait)}
+.note{color:var(--doux);font-size:.93rem}
+.alerte{border-left:5px solid var(--pause)}
+.carte ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+.geste{border-top:1px solid var(--trait);padding-top:8px;display:flex;flex-direction:column;gap:3px}
+.geste:first-of-type{border-top:0;padding-top:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1 id="titre">Tableau de pilotage</h1>
+    <p class="maj" id="maj"></p>
+  </header>
+
+  <div class="onglets" role="tablist" aria-label="Vues du tableau">
+    <button role="tab" id="o-vue" data-vue="vue" aria-selected="true">Vue d'ensemble</button>
+    <button role="tab" id="o-plan" data-vue="plan" aria-selected="false">Plan figé</button>
+    <button role="tab" id="o-lots" data-vue="lots" aria-selected="false">Lots</button>
+    <button role="tab" id="o-decisions" data-vue="decisions" aria-selected="false">Décisions<span class="compte" id="compte" hidden></span></button>
+  </div>
+
+  <div class="puces" id="themes" hidden aria-label="Filtrer par thème"></div>
+  <p class="carte alerte note" id="etat-donnees">Chargement des données du projet.</p>
+
+  <section class="vue" id="vue"></section>
+  <section class="vue" id="plan" hidden></section>
+  <section class="vue" id="lots" hidden></section>
+  <section class="vue" id="decisions" hidden></section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var ETATS = {
+    "fait":{nom:"Fait",c:"--fait"}, "reserve":{nom:"Fait avec réserve",c:"--pause"}, "en-cours":{nom:"En cours",c:"--cours"},
+    "a-faire":{nom:"À faire",c:"--afaire"}, "bloque":{nom:"Bloqué",c:"--bloque"}, "pause":{nom:"En pause",c:"--pause"},
+    "attend":{nom:"Attend ta réponse",c:"--pause"}, "partiel":{nom:"En partie livré",c:"--cours"}, "reprise":{nom:"À reprendre",c:"--cours"},
+    "rouge":{nom:"Rouge",c:"--bloque"}, "abandonne":{nom:"Abandonné",c:"--afaire"}
+  };
+  /* Statuts écrits par le copilote, ramenés aux clés ci-dessus. */
+  var ALIAS = {"à faire":"a-faire", "en cours":"en-cours", "réserve":"reserve", "abandonné":"abandonne"};
+  var VUES = ["vue","plan","lots","decisions"];
+  var S = {meta:null, plan:null, lots:[], decisions:[], theme:"", vue:"vue", db:null, peutEcrire:true, brouillons:{}};
+
+  function el(tag, cls, texte){
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (texte !== undefined && texte !== null) n.textContent = String(texte);
+    return n;
+  }
+  function vide(n){ while (n.firstChild) n.removeChild(n.firstChild); }
+  function txt(v){ return (typeof v === "string" || typeof v === "number") ? String(v) : ""; }
+  function etatDe(l){ var s = ALIAS[l.statut] || l.statut; if (typeof s === "string" && s.indexOf("attend ") === 0) s = "attend"; return ETATS[s] ? s : "a-faire"; }
+  function couleur(n, etat){ n.style.setProperty("--etat", "var(" + ETATS[etat].c + ")"); }
+  function dansTheme(x){ return !S.theme || x.theme === S.theme; }
+  function nomTheme(id){
+    var t = (S.meta && Array.isArray(S.meta.themes)) ? S.meta.themes : [];
+    for (var i=0;i<t.length;i++) if (t[i] && t[i].id === id) return txt(t[i].nom);
+    return "";
+  }
+  function dateFr(iso){
+    var d = new Date(iso);
+    if (!iso || isNaN(d)) return "";
+    return d.toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  }
+  function repondue(d){ return typeof d.reponse === "string" && d.reponse !== ""; }
+
+  /* ---------- Vue d'ensemble ---------- */
+  function rendVue(){
+    var z = document.getElementById("vue"); vide(z);
+    var m = S.meta || {};
+    document.getElementById("titre").textContent = txt(m.nom) || "Tableau de pilotage";
+    document.getElementById("maj").textContent = m.maj ? "Mis à jour le " + txt(m.maj) : "";
+
+    if (m.resume || m.pourquoi){
+      var c = el("div","carte");
+      if (m.resume){ c.appendChild(el("span","etiquette","Le projet")); c.appendChild(el("p",null,m.resume)); }
+      if (m.pourquoi){ c.appendChild(el("span","etiquette","Pourquoi")); c.appendChild(el("p",null,m.pourquoi)); }
+      z.appendChild(c);
+    }
+
+    if (m.alpha || m.tache){
+      var ca = el("div","carte");
+      ca.appendChild(el("span","etiquette","Pilote"));
+      if (m.alpha) ca.appendChild(el("p","nom",txt(m.alpha)));
+      if (m.tache) ca.appendChild(el("p","pourquoi",txt(m.tache)));
+      z.appendChild(ca);
+    }
+    var af = Array.isArray(m.a_faire) ? m.a_faire.filter(Boolean) : [];
+    if (af.length){
+      var cf = el("div","carte alerte");
+      cf.appendChild(el("span","etiquette","À faire par toi"));
+      af.forEach(function(x){
+        var g = el("div","geste");
+        g.appendChild(el("p","nom",txt(x.action)));
+        if (x.pourquoi) g.appendChild(el("p","pourquoi","Pourquoi : " + txt(x.pourquoi)));
+        if (x.apport) g.appendChild(el("p","pourquoi","Ce que ça apporte : " + txt(x.apport)));
+        if (x.ou) g.appendChild(el("p","chemin",txt(x.ou)));
+        cf.appendChild(g);
+      });
+      z.appendChild(cf);
+    }
+    var cr = Array.isArray(m.compte_rendu) ? m.compte_rendu.filter(Boolean) : [];
+    if (cr.length){
+      var cc = el("div","carte");
+      cc.appendChild(el("span","etiquette","Compte rendu"));
+      cr.forEach(function(grp){
+        if (typeof grp === "string"){ cc.appendChild(el("p",null,grp)); return; }
+        if (grp.titre) cc.appendChild(el("p","nom",txt(grp.titre)));
+        var gp = Array.isArray(grp.points) ? grp.points : [];
+        if (gp.length){ var gu = el("ul"); gp.forEach(function(x){ gu.appendChild(el("li",null,txt(x))); }); cc.appendChild(gu); }
+      });
+      z.appendChild(cc);
+    }
+
+    var total=0, fait=0, parEtat={};
+    S.lots.forEach(function(l){
+      var p = (typeof l.poids === "number" && l.poids > 0) ? l.poids : 1, e = etatDe(l);
+      total += p; if (e === "fait" || e === "reserve") fait += p;
+      parEtat[e] = (parEtat[e]||0) + 1;
+    });
+    if (S.lots.length){
+      var a = el("div","carte");
+      var pct = total ? Math.round(100*fait/total) : 0;
+      a.appendChild(el("span","etiquette","Avancement"));
+      a.appendChild(el("p","nom", pct + " % du poids des lots est fait"));
+      var b = el("div","barre"); var s = el("span"); s.style.width = pct + "%"; b.appendChild(s); a.appendChild(b);
+      var ch = el("div","chiffres");
+      Object.keys(ETATS).forEach(function(e){ if (parEtat[e]) ch.appendChild(el("span",null, ETATS[e].nom + " : " + parEtat[e])); });
+      a.appendChild(ch);
+      a.appendChild(el("p","legende","La barre pèse chaque lot : léger 1, moyen 3, lourd 8."));
+      z.appendChild(a);
+
+      var suivant = S.lots.filter(function(l){return etatDe(l)==="en-cours";})[0] || S.lots.filter(function(l){var e=etatDe(l);return e==="a-faire"||e==="reprise"||e==="partiel";})[0];
+      if (suivant){
+        var n = el("div","carte");
+        n.appendChild(el("span","etiquette", etatDe(suivant)==="en-cours" ? "Lot en cours" : "Prochain lot"));
+        n.appendChild(carteLot(suivant, true));
+        z.appendChild(n);
+      }
+    }
+    var ouvertes = S.decisions.filter(function(d){return !repondue(d);}).length;
+    var d = el("div","carte" + (ouvertes ? " alerte" : ""));
+    d.appendChild(el("span","etiquette","Décisions"));
+    d.appendChild(el("p",null, ouvertes ? (ouvertes + (ouvertes>1 ? " décisions attendent" : " décision attend") + " ta réponse.") : "Aucune décision en attente."));
+    if (ouvertes){
+      var bt = el("button","discret","Répondre"); bt.type="button";
+      bt.addEventListener("click", function(){ montre("decisions"); });
+      d.appendChild(bt);
+    }
+    z.appendChild(d);
+  }
+
+  /* ---------- Lots ---------- */
+  function carteLot(l, nue){
+    var e = etatDe(l);
+    var c = el("div", nue ? "lot" : "carte lot"); c.dataset.etat = e; couleur(c, e);
+    if (nue){ c.style.paddingLeft = "12px"; c.style.display="flex"; c.style.flexDirection="column"; c.style.gap="6px"; }
+    var t = el("div","tete");
+    if (l.code) t.appendChild(el("span","code",l.code));
+    t.appendChild(el("span","nom",txt(l.nom) || "Lot sans nom"));
+    t.appendChild(el("span","etat",ETATS[e].nom));
+    c.appendChild(t);
+    if (l.pourquoi) c.appendChild(el("p","pourquoi",l.pourquoi));
+    if (l.note) c.appendChild(el("p","pourquoi",l.note));
+    return c;
+  }
+  function rendLots(){
+    var z = document.getElementById("lots"); vide(z);
+    var liste = S.lots.filter(dansTheme);
+    if (!liste.length){ z.appendChild(el("p","carte note","Aucun lot à afficher.")); return; }
+    var dernier = null;
+    liste.forEach(function(l){
+      var th = nomTheme(l.theme);
+      if (!S.theme && th && th !== dernier){ z.appendChild(el("h2",null,th)); dernier = th; }
+      z.appendChild(carteLot(l,false));
+    });
+    var lg = el("p","legende");
+    Object.keys(ETATS).forEach(function(e){
+      var s = el("span"); var i = el("i"); couleur(i,e); s.appendChild(i); s.appendChild(document.createTextNode(ETATS[e].nom)); lg.appendChild(s);
+    });
+    z.appendChild(lg);
+    z.appendChild(el("p","legende","Le liseré à gauche donne l'état du lot ; il est en pointillé tant que le lot n'a pas commencé."));
+  }
+
+  /* ---------- Décisions ---------- */
+  function brouillon(id){ return S.brouillons[id] || (S.brouillons[id] = {choix:"", commentaire:""}); }
+
+  function carteDecision(d){
+    var b = brouillon(d.id);
+    var c = el("form","carte decision"); c.noValidate = true;
+    var t = el("div","tete");
+    if (d.code) t.appendChild(el("span","code",d.code));
+    t.appendChild(el("span","nom",txt(d.titre) || "Décision"));
+    c.appendChild(t);
+    if (d.contexte) c.appendChild(el("p",null,d.contexte));
+    if (d.note) c.appendChild(el("p","pourquoi",txt(d.note)));
+
+    var fs = el("fieldset","options");
+    var lg = el("legend","etiquette","Options"); fs.appendChild(lg);
+    var opts = Array.isArray(d.options) ? d.options : [];
+    opts.forEach(function(o, i){
+      if (!o) return;
+      var cle = txt(o.cle) || String(i+1);
+      var lab = el("label","option");
+      var r = el("input"); r.type="radio"; r.name="choix-"+d.id; r.id="choix-"+d.id+"-"+i; r.value=cle;
+      r.checked = b.choix === cle;
+      r.addEventListener("change", function(){ b.choix = cle; bouton.disabled = !S.peutEcrire; });
+      lab.appendChild(r);
+      var lib = el("span","lib", cle + ". " + txt(o.libelle));
+      if (d.reco && d.reco === cle) lib.appendChild(el("span","reco","recommandée"));
+      lab.appendChild(lib);
+      if (o.pour) lab.appendChild(el("span","pc","Pour : " + txt(o.pour)));
+      if (o.contre) lab.appendChild(el("span","pc","Contre : " + txt(o.contre)));
+      fs.appendChild(lab);
+    });
+    c.appendChild(fs);
+
+    var lc = el("label","etiquette","Commentaire (facultatif)"); lc.htmlFor = "com-"+d.id; c.appendChild(lc);
+    var ta = el("textarea"); ta.id = "com-"+d.id; ta.value = b.commentaire;
+    ta.addEventListener("input", function(){ b.commentaire = ta.value; });
+    c.appendChild(ta);
+
+    if (d.fichier) c.appendChild(el("p","chemin","Fichier : " + txt(d.fichier)));
+
+    var bouton = el("button","action","Enregistrer ma réponse"); bouton.type="submit";
+    bouton.disabled = !b.choix || !S.peutEcrire;
+    c.appendChild(bouton);
+    var msg = el("p","note"); c.appendChild(msg);
+    if (!S.peutEcrire) msg.textContent = "Lecture seule : cette vue ne peut pas enregistrer de réponse.";
+
+    c.addEventListener("submit", function(ev){
+      ev.preventDefault();
+      if (!b.choix || !S.db) return;
+      bouton.disabled = true; msg.textContent = "Enregistrement.";
+      S.db.doc("decisions/"+d.id).update({reponse:b.choix, commentaire:b.commentaire.trim(), repondu_le:new Date().toISOString()})
+        .then(function(){ delete S.brouillons[d.id]; })
+        .catch(function(){ bouton.disabled = false; msg.textContent = "La réponse n'a pas été enregistrée. Réessaie, ou donne-la dans le chat."; });
+    });
+    return c;
+  }
+
+  function ligneRepondue(d){
+    var r = el("div","repondue");
+    var t = el("div","tete");
+    if (d.code) t.appendChild(el("span","code",d.code));
+    t.appendChild(el("span","nom",txt(d.titre)));
+    r.appendChild(t);
+    var lib = "";
+    (Array.isArray(d.options)?d.options:[]).forEach(function(o){ if (o && txt(o.cle) === d.reponse) lib = txt(o.libelle); });
+    var quand = dateFr(d.repondu_le);
+    r.appendChild(el("p","rep","Réponse : " + d.reponse + (lib ? ". " + lib : "")));
+    if (d.commentaire) r.appendChild(el("p","pourquoi","Commentaire : " + txt(d.commentaire)));
+    if (quand) r.appendChild(el("p","chemin","Répondu le " + quand));
+    if (S.peutEcrire){
+      var b = el("button","discret","Rouvrir"); b.type="button";
+      b.addEventListener("click", function(){
+        if (!S.db) return; b.disabled = true;
+        S.db.doc("decisions/"+d.id).update({reponse:""}).catch(function(){ b.disabled = false; });
+      });
+      r.appendChild(b);
+    }
+    return r;
+  }
+
+  function rendDecisions(){
+    var z = document.getElementById("decisions"); vide(z);
+    var liste = S.decisions.filter(dansTheme);
+    var ouvertes = liste.filter(function(d){return !repondue(d);});
+    var closes = liste.filter(repondue).sort(function(a,b){ return txt(b.repondu_le).localeCompare(txt(a.repondu_le)); });
+    if (!ouvertes.length) z.appendChild(el("p","carte note","Aucune décision en attente. Tu peux avancer."));
+    ouvertes.forEach(function(d){ z.appendChild(carteDecision(d)); });
+    if (closes.length){
+      var h = el("details","histo");
+      h.appendChild(el("summary",null,"Historique : " + closes.length + (closes.length>1 ? " décisions prises" : " décision prise")));
+      closes.forEach(function(d){ h.appendChild(ligneRepondue(d)); });
+      z.appendChild(h);
+    }
+    var total = S.decisions.filter(function(d){return !repondue(d);}).length;
+    var cpt = document.getElementById("compte");
+    cpt.hidden = !total; cpt.textContent = total;
+  }
+
+  /* ---------- Thèmes, onglets ---------- */
+  function rendThemes(){
+    var z = document.getElementById("themes"); vide(z);
+    var t = (S.meta && Array.isArray(S.meta.themes)) ? S.meta.themes.filter(Boolean) : [];
+    z.hidden = t.length < 2 || S.vue === "vue" || S.vue === "plan";
+    if (t.length < 2) return;
+    [{id:"",nom:"Tout"}].concat(t).forEach(function(th){
+      var b = el("button",null,txt(th.nom)); b.type="button";
+      b.setAttribute("aria-pressed", String(S.theme === th.id));
+      b.addEventListener("click", function(){ S.theme = th.id; rendTout(); });
+      z.appendChild(b);
+    });
+  }
+  function rendPlan(){
+    var z = document.getElementById("plan"); vide(z);
+    var p = S.plan;
+    if (!p){ z.appendChild(el("p","carte note","Le plan n'est pas encore écrit.")); return; }
+    var t = el("div","carte");
+    t.appendChild(el("span","etiquette","Plan figé"));
+    var ligne = (p.version ? "Version " + txt(p.version) : "") + (p.fige_le ? (p.version ? ", " : "") + "figé le " + txt(p.fige_le) : "");
+    if (ligne) t.appendChild(el("p","nom",ligne));
+    if (p.note) t.appendChild(el("p","pourquoi",txt(p.note)));
+    z.appendChild(t);
+    (Array.isArray(p.sections) ? p.sections : []).forEach(function(s){
+      if (!s) return;
+      var c = el("div","carte");
+      c.appendChild(el("h2",null,txt(s.titre)));
+      (Array.isArray(s.paragraphes) ? s.paragraphes : []).forEach(function(x){ c.appendChild(el("p",null,txt(x))); });
+      var pts = Array.isArray(s.points) ? s.points : [];
+      if (pts.length){ var u = el("ul"); pts.forEach(function(x){ u.appendChild(el("li",null,txt(x))); }); c.appendChild(u); }
+      z.appendChild(c);
+    });
+  }
+  function rendTout(){ rendThemes(); rendVue(); rendPlan(); rendLots(); rendDecisions(); }
+
+  function montre(v){
+    if (VUES.indexOf(v) < 0) v = "vue";
+    S.vue = v;
+    VUES.forEach(function(x){
+      document.getElementById(x).hidden = x !== v;
+      document.getElementById("o-"+x).setAttribute("aria-selected", String(x === v));
+    });
+    rendThemes();
+    try { if (location.hash !== "#"+v) history.replaceState(null,"","#"+v); } catch(e){}
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".onglets button"), function(b){
+    b.addEventListener("click", function(){ montre(b.dataset.vue); });
+  });
+  window.addEventListener("hashchange", function(){ montre(location.hash.slice(1)); });
+  montre(location.hash.slice(1) || "vue");
+  rendTout();
+
+  /* ---------- Brouillons gardés quand la page se recharge ---------- */
+  try {
+    var hot = window.claude && window.claude.hot;
+    if (hot && typeof hot.snapshot === "function") hot.snapshot(function(){ return {b:S.brouillons}; });
+    if (hot && typeof hot.ready === "function") hot.ready(function(d){
+      if (d && d.b && typeof d.b === "object"){ S.brouillons = d.b; rendDecisions(); }
+    });
+  } catch(e){}
+
+  /* ---------- Données ---------- */
+  var info = document.getElementById("etat-donnees");
+  var recu = {meta:false, lots:false, decisions:false};
+  var minuteur = setTimeout(function(){ info.hidden = false; info.textContent = "Les données ne sont pas encore joignables. Ce qui s'affiche peut être incomplet."; }, 10000);
+  function arrive(cle){
+    recu[cle] = true;
+    if (recu.meta && recu.lots && recu.decisions){
+      clearTimeout(minuteur);
+      var rien = !S.meta && !S.lots.length && !S.decisions.length;
+      info.hidden = !rien;
+      if (rien) info.textContent = "Ce tableau est vide. Le copilote du projet le remplira : présentation, lots, puis décisions.";
+    }
+  }
+  function panne(){ clearTimeout(minuteur); info.hidden = false; info.textContent = "Les données du projet ne sont pas disponibles dans cette vue."; }
+  function corps(snap){ return snap.docs.map(function(d){ var o = Object.assign({}, d.data() || {}); o.id = d.id; return o; }); }
+
+  if (!window.claude || typeof window.claude.use !== "function"){ panne(); return; }
+  window.claude.use("user").then(function(u){
+    if (!u || typeof u.can !== "function") return;
+    return u.can("data.write").then(function(ok){ if (ok === false){ S.peutEcrire = false; rendDecisions(); } });
+  }).catch(function(){});
+
+  window.claude.use("db").then(function(db){
+    if (!db){ panne(); return; }
+    S.db = db;
+    db.doc("projet/meta").onSnapshot(function(s){ S.meta = s.exists ? s.data() : null; arrive("meta"); rendTout(); }, panne);
+    db.doc("projet/plan").onSnapshot(function(s){ S.plan = s.exists ? s.data() : null; rendPlan(); }, function(){});
+    db.collection("lots").orderBy("ordre").onSnapshot(function(s){ S.lots = corps(s); arrive("lots"); rendTout(); }, panne);
+    db.collection("decisions").orderBy("ordre").onSnapshot(function(s){ S.decisions = corps(s).filter(function(d){ return d.type !== "demande" && d.type !== "retour"; }); arrive("decisions"); rendTout(); }, panne);
+  }).catch(panne);
+})();
+</script>
+</body>
+</html>

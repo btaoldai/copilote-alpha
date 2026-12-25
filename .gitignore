@@ -1,0 +1,16 @@
+# Paquets de skill et archives : on versionne le dossier, pas le paquet
+*.skill
+*.zip
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+settings.local.json
+mcp.json
+
+# Journaux et dossiers de travail
+*.log
+_historique/
+_a-supprimer/
+_archives/
